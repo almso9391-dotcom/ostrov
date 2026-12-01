@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Остров: 365 дней</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script data-goatcounter="https://almso9391.goatcounter.com/count" data-goatcounter-settings='{"allow_frame": true}' async src="https://gc.zgo.at/count.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -112,7 +113,7 @@ h1{font-family:Unbounded,Manrope,sans-serif;font-size:24px;margin:8px 0 4px}
 <script>
 {
 /* ===== НАСТРОЙКИ: впиши ссылку на своего бота после создания в BotFather ===== */
-const BOT_URL = "https://t.me/YOUR_BOT_NAME";
+const BOT_URL = "https://t.me/ostrov365_bot";
 const SAVE_KEY = "island_s1_v1";
 const GOAL = 365;
 
@@ -124,6 +125,8 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const chance = (p) => Math.random() < p;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const $ = (s) => document.querySelector(s);
+/* статистика GoatCounter: только счётчики событий, без личных данных */
+const track = (name) => { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: name, title: name, event: true }); } catch (e) {} };
 
 /* ---------- данные ---------- */
 const ROLES = {
@@ -230,6 +233,17 @@ function skyFor(nightMode) {
     : `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8EC5E8"/><stop offset="1" stop-color="#F3D9A4"/></linearGradient></defs><rect width="400" height="200" fill="url(#g)"/><circle cx="64" cy="42" r="17" fill="#FFE7A3"/>`;
 }
 const palm = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M0 0 q5 -50 -8 -92" stroke="#6B4A2B" stroke-width="7" fill="none"/><path d="M-8 -92 q-34 -6 -50 12 M-8 -92 q30 -14 50 4 M-8 -92 q-16 -26 -40 -28 M-8 -92 q18 -28 40 -26" stroke="#4E8F4A" stroke-width="8" fill="none" stroke-linecap="round"/></g>`;
+const STUMP = `<rect x="-19" y="-32" width="38" height="34" rx="3" fill="#6B4A2B"/><ellipse cx="0" cy="-32" rx="19" ry="5" fill="#B48C58"/><path d="M-12 -14 v10 M7 -20 v14" stroke="#4E3520" stroke-width="2"/>`;
+const LOG_WHOLE = `<rect x="-11" y="-62" width="22" height="30" rx="2" fill="#9C7444"/><ellipse cx="0" cy="-62" rx="11" ry="4" fill="#E0BC86"/><ellipse cx="0" cy="-62" rx="5" ry="2" fill="none" stroke="#B48C58"/>`;
+const LOG_SPLIT = `<g transform="rotate(-24 -11 -34)"><rect x="-15" y="-62" width="11" height="30" rx="2" fill="#9C7444"/><rect x="-6" y="-62" width="2" height="30" fill="#E0BC86"/></g><g transform="rotate(24 11 -34)"><rect x="4" y="-62" width="11" height="30" rx="2" fill="#9C7444"/><rect x="4" y="-62" width="2" height="30" fill="#E0BC86"/></g><g fill="#E0BC86"><rect x="23" y="-70" width="6" height="3" transform="rotate(30 25 -69)"/><rect x="-25" y="-74" width="5" height="3" transform="rotate(-25 -23 -73)"/><rect x="31" y="-54" width="4" height="3"/><rect x="-31" y="-58" width="4" height="3"/><rect x="-3" y="-84" width="5" height="3" transform="rotate(60 -1 -83)"/></g>`;
+const LOG_BOUNCE = LOG_WHOLE + `<text x="31" y="-70" font-family="Unbounded,sans-serif" font-weight="800" font-size="16" fill="#FF5E57">тук</text>`;
+const block = (x, y, sc, log) => `<g transform="translate(${x} ${y}) scale(${sc})">${STUMP}${log}</g>`;
+// в лагере: персонаж по очереди замахивается и колет полено
+function campChop(x, y, sc) {
+  const swap = (from, to) => `<animate attributeName="opacity" values="${from};${to}" keyTimes="0;.6" dur="1s" calcMode="discrete" repeatCount="indefinite"/>`;
+  return block(x + 65 * sc, y, sc, `<g>${LOG_WHOLE}${swap(1, 0)}</g><g opacity="0">${LOG_SPLIT}${swap(0, 1)}</g>`) +
+    `<g>${hero("chopUp", x, y, sc)}${swap(1, 0)}</g><g opacity="0">${hero("chopDown", x, y, sc)}${swap(0, 1)}</g>`;
+}
 function sceneSVG() {
   const nightMode = S.ph >= 1;
   const sea = nightMode ? "#1E4A5A" : "#3FA796", sand = nightMode ? "#8F7C5C" : "#EBD9B4";
@@ -246,7 +260,7 @@ function sceneSVG() {
     ${skyFor(nightMode)}<rect y="122" width="400" height="24" fill="${sea}"/>
     <path d="M0 140 Q100 128 200 136 T400 132 V200 H0Z" fill="${sand}"/>
     ${palm(378, 176, 1)}${trap}${coll}${sh}${sig}${sos}${fireG}
-    ${hero(pose, 196, 182, 0.95)}
+    ${pose === "chop" ? campChop(150, 182, 0.95) : hero(pose, 196, 182, 0.95)}
   </svg>`;
 }
 
@@ -386,13 +400,14 @@ function night() {
   S.hp = clamp(S.hp, 0, 100);
   if (S.hp <= 0) return finish(false, S.hyd <= 0 ? "обезвоживание" : S.sick ? "болезнь" : S.sat <= 0 ? "истощение" : "раны");
   S.day++; S.ph = 0; S.tipI = (S.tipI + 1) % TIPS.length;
+  if ([3, 7, 30, 100, 200, 300].includes(S.day)) track("day-" + S.day);
   if (S.day > GOAL) return finale();
   const ev = morningEvent();
   if (S.hp <= 0) return finish(false, "шторм");
   S.msg = [notes.join(" "), ev].filter(Boolean).join(" ") || "Новый день на острове.";
 }
 function finale() { finish(true, (S.fire && S.signals >= 3) || S.spotted >= 2 || (has("mirror") && S.signals >= 1) || (S.sos && S.spotted >= 1) ? "rescued" : "survived"); }
-function finish(win, why) { S.over = true; S.result = { win, why, day: Math.min(S.day, GOAL) }; S.best = Math.max(S.best || 0, S.result.day); notify(win ? "success" : "error"); }
+function finish(win, why) { track((win ? "win-" : "death-") + why); S.over = true; S.result = { win, why, day: Math.min(S.day, GOAL) }; S.best = Math.max(S.best || 0, S.result.day); notify(win ? "success" : "error"); }
 
 /* ---------- ход ---------- */
 function startAction(a) {
@@ -479,33 +494,31 @@ function openGame(kind, a, done) {
       else if (state === "bite") { state = "done"; const dt = performance.now() - t0; const perfect = dt < win * 0.4; notify("success"); st.textContent = perfect ? "Идеально!" : "Есть!"; later(() => done(perfect ? 2 : 1), 600); }
     };
   } else if (kind === "chop") {
-    const SPEEDS = [0.95, 1.3, 1.7], W = 0.2;
+    const SPEEDS = [0.75, 0.95, 1.2], W = 0.2, GRACE = 0.035;
     let hits = 0, swings = 0, pos = 0, dir = 1, lastT = performance.now(), busy = false, zone = 0;
-    const stump = `<rect x="196" y="178" width="38" height="34" rx="3" fill="#6B4A2B"/><ellipse cx="215" cy="178" rx="19" ry="5" fill="#B48C58"/><path d="M203 196 v10 M222 190 v14" stroke="#4E3520" stroke-width="2"/>`;
-    const logWhole = `<rect x="204" y="148" width="22" height="30" rx="2" fill="#9C7444"/><ellipse cx="215" cy="148" rx="11" ry="4" fill="#E0BC86"/><ellipse cx="215" cy="148" rx="5" ry="2" fill="none" stroke="#B48C58"/>`;
-    const logSplit = `<g transform="rotate(-24 204 176)"><rect x="200" y="148" width="11" height="30" rx="2" fill="#9C7444"/><rect x="209" y="148" width="2" height="30" fill="#E0BC86"/></g><g transform="rotate(24 226 176)"><rect x="219" y="148" width="11" height="30" rx="2" fill="#9C7444"/><rect x="219" y="148" width="2" height="30" fill="#E0BC86"/></g>
-      <g fill="#E0BC86"><rect x="238" y="140" width="6" height="3" transform="rotate(30 240 141)"/><rect x="190" y="136" width="5" height="3" transform="rotate(-25 192 137)"/><rect x="246" y="156" width="4" height="3"/><rect x="184" y="152" width="4" height="3"/><rect x="212" y="126" width="5" height="3" transform="rotate(60 214 127)"/></g>`;
-    const bounce = `<text x="246" y="140" font-family="Unbounded,sans-serif" font-weight="800" font-size="16" fill="#FF5E57">тук</text>`;
     const pile = () => Array.from({ length: hits }, (_, i) => `<rect x="${262 + i * 4}" y="${198 - i * 8}" width="34" height="8" rx="4" fill="#9C7444" stroke="#6B4A2B"/>`).join("");
-    const draw = (p, log) => setScene(p, stump + log + pile());
-    const newZone = () => { zone = 0.08 + Math.random() * (0.84 - W); const z = $("#zn"); if (z) z.style.left = zone * 100 + "%"; };
-    draw("chopUp", logWhole);
+    const draw = (p, log) => setScene(p, block(215, 210, 1, log) + pile());
+    const newZone = () => { zone = 0.1 + Math.random() * (0.8 - W); const z = $("#zn"); if (z) z.style.left = zone * 100 + "%"; };
+    draw("chopUp", LOG_WHOLE);
     ctl.innerHTML = `<div class="meter"><div class="zone" id="zn" style="width:${W * 100}%"></div><div class="mk" id="mk"></div></div><button class="btn" id="hit">Рубить!</button>`;
     newZone();
     st.textContent = "Полено 1 из 3";
     const mk = $("#mk");
-    const loop = (t) => { const dt = (t - lastT) / 1000; lastT = t; pos += dir * SPEEDS[Math.min(swings, 2)] * dt; if (pos > 1) { pos = 1; dir = -1; } if (pos < 0) { pos = 0; dir = 1; } mk.style.left = pos * 100 + "%"; mgRAF = requestAnimationFrame(loop); };
+    const loop = (t) => { const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t; if (!busy) { pos += dir * SPEEDS[Math.min(swings, 2)] * dt; if (pos > 1) { pos = 1; dir = -1; } if (pos < 0) { pos = 0; dir = 1; } } mk.style.left = pos * 100 + "%"; mgRAF = requestAnimationFrame(loop); };
     mgRAF = requestAnimationFrame(loop);
-    const hit = () => {
+    const hit = (e) => {
+      if (e) e.preventDefault();
       if (busy || swings >= 3) return; busy = true; swings++;
-      const good = pos >= zone && pos <= zone + W;
+      const good = pos >= zone - GRACE && pos <= zone + W + GRACE;
       if (good) { hits++; haptic("heavy"); } else notify("error");
-      draw("chopDown", good ? logSplit : logWhole + bounce);
+      draw("chopDown", good ? LOG_SPLIT : LOG_BOUNCE);
       st.textContent = good ? `Расколол! 🪵 ${hits} / 3` : `Мимо, топор отскочил · 🪵 ${hits} / 3`;
-      if (swings >= 3) { cancelAnimationFrame(mgRAF); later(() => done(hits), 800); return; }
-      later(() => { newZone(); draw("chopUp", logWhole); st.textContent = `Полено ${swings + 1} из 3`; busy = false; }, 550);
+      if (swings >= 3) { later(() => { cancelAnimationFrame(mgRAF); done(hits); }, 800); return; }
+      later(() => { newZone(); draw("chopUp", LOG_WHOLE); st.textContent = `Полено ${swings + 1} из 3`; busy = false; }, 600);
     };
-    $("#hit").onclick = hit; sc.onclick = hit;
+    const btn = $("#hit");
+    btn.onpointerdown = hit; sc.onpointerdown = hit;
+    btn.onclick = (e) => { if (e.detail === 0) hit(e); };
   } else if (kind === "friction") {
     let heat = 0, active = true; const add = S.role === "scout" ? 11 : 8, limit = 8000; const start = performance.now(); let last = start;
     setScene("fire");
@@ -591,7 +604,7 @@ function renderItems(app) {
     ${Object.entries(ITEMS).map(([k, it]) => `<button class="choice${pick.items.includes(k) ? " on" : ""}" data-i="${k}"><span class="ic">${it.ic}</span><span><b>${it.name}</b><small>${it.d}</small></span></button>`).join("")}
     <button class="btn" id="go" ${n === 3 ? "" : "disabled"}>Выжить</button>`;
   app.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { const k = b.dataset.i, i = pick.items.indexOf(k); if (i >= 0) pick.items.splice(i, 1); else if (pick.items.length < 3) pick.items.push(k); else toast("Только 3 вещи"); haptic(); render(); }));
-  $("#go").onclick = () => { const best = S ? S.best : 0; S = fresh(); S.best = best; pose = "idle"; screen = "game"; save(); render(); };
+  $("#go").onclick = () => { track("start-" + pick.role); const best = S ? S.best : 0; S = fresh(); S.best = best; pose = "idle"; screen = "game"; save(); render(); };
 }
 const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дня" : "дней");
 const lesson = (why) => ({ "обезвоживание": "Вода важнее всего: найди ручей и кипяти воду, собирай дождь.", "болезнь": "Сырая вода и незнакомые ягоды опасны. Кипяти воду, держи аптечку.", "истощение": "Ловушка для рыбы и рыбалка спасают от голода.", "раны": "Береги силы и аптечку, не лезь на скалы без нужды.", "шторм": "Крепкое укрытие спасает от штормов." }[why] || "");
@@ -605,6 +618,7 @@ function renderEnd(app) {
   $("#share").onclick = () => share(r.win ? "Я выжил на острове все 365 дней! А ты сможешь?" : `Я продержался на острове ${r.day} ${plural(r.day)}. Побьёшь?`);
 }
 function share(text) {
+  track("share");
   const url = `https://t.me/share/url?url=${encodeURIComponent(BOT_URL)}&text=${encodeURIComponent(text)}`;
   try { if (tg && tg.openTelegramLink) { tg.openTelegramLink(url); return; } } catch (e) {}
   toast("Поделиться можно из Телеграма");
