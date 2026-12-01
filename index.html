@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Остров: 365 дней</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: тихая ночь у костра, честная и немного тревожная
+   IDEA: дневник выжившего — сцена лагеря, где живёт твой персонаж
+   PICTURE: большая сцена острова с персонажем, который делает то, что ты выбрал
+   COLOUR/TYPE: ночное море #0F1B24, песок #EBD9B4, огонь #FF8A3D; Unbounded + Manrope
+   LAYOUT: день → сцена → показатели → журнал → действия; мини-игры в нижнем листе */
+:root{
+  --night:#0F1B24; --deep:#16293A; --panel:#1C3347; --panel2:#24405A; --line:#2B4A63;
+  --sand:#EBD9B4; --sand2:#C9B48C; --fire:#FF8A3D; --ember:#FFC266;
+  --sea:#3FA796; --leaf:#7FBF6A; --danger:#FF5E57; --sky:#8EC5E8; --ink:#F4EEE2; --mute:#9DB0C0;
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--night);color:var(--ink);font-family:Manrope,system-ui,sans-serif;font-size:16px;line-height:1.4}
+body{min-height:100vh;overscroll-behavior:none;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;padding:10px 14px 28px}
+.disp{font-family:Unbounded,Manrope,sans-serif;letter-spacing:.01em}
+/* story */
+.story{min-height:92vh;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding-bottom:10px}
+.story .big{font-family:Unbounded,Manrope,sans-serif;font-weight:800;font-size:30px;line-height:1.12}
+.story p{color:var(--sand);font-size:18px;margin:0}
+.kicker{color:var(--fire);font-size:13px;font-weight:800}
+.btn{display:block;width:100%;padding:15px 18px;border-radius:14px;background:var(--fire);color:#21110A;font-weight:800;font-size:17px;text-align:center}
+.btn.ghost{background:transparent;color:var(--sand);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.35}
+.choice{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:14px;border-radius:14px;background:var(--panel);border:1.5px solid transparent;margin-bottom:10px}
+.choice.on{border-color:var(--fire);background:var(--panel2)}
+.choice .ic{font-size:26px;line-height:1}
+.choice b{display:block}
+.choice small{color:var(--mute);font-size:14px}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 14px}
+h1{font-family:Unbounded,Manrope,sans-serif;font-size:24px;margin:8px 0 4px}
+/* game top */
+.top{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 10px;gap:10px}
+.day{font-family:Unbounded,Manrope,sans-serif;font-weight:800;font-size:26px;line-height:1}
+.day span{color:var(--mute);font-size:14px;font-weight:600}
+.who{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);font-weight:700}
+.who .ph{color:var(--ember)}
+.scene{position:relative;border-radius:20px;overflow:hidden;margin-bottom:10px;aspect-ratio:2/1;background:#1B2A48}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.flick{animation:fl .45s infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes fl{from{transform:scale(1,1)}to{transform:scale(1.08,.88)}}
+.bob{animation:bob 1.2s ease-in-out infinite;transform-box:fill-box}
+@keyframes bob{50%{transform:translateY(3px)}}
+.dip{animation:dip .25s ease-in-out infinite;transform-box:fill-box}
+@keyframes dip{50%{transform:translateY(9px)}}
+.swing{animation:sw .5s ease-in-out infinite alternate;transform-box:view-box}
+@keyframes sw{from{transform:rotate(-8deg)}to{transform:rotate(10deg)}}
+@media (prefers-reduced-motion:reduce){.flick,.bob,.dip,.swing{animation:none}}
+.items{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 10px}
+.items span{font-size:12px;color:var(--sand2);background:#13222E;border:1px solid var(--line);padding:3px 8px;border-radius:999px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px;margin-bottom:10px}
+.stat label{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);font-weight:700}
+.bar{height:8px;border-radius:5px;background:#0B151D;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;border-radius:5px;transition:width .4s}
+.res{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{background:var(--panel);padding:6px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.chip.warn{background:#4A2422;color:#FFB4AE}
+.card{background:var(--deep);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.log{font-size:15px;color:var(--sand)}
+.tip{border-left:3px solid var(--sea);padding:8px 10px;background:#12303A;border-radius:0 10px 10px 0;font-size:14px;color:#CFE9E3}
+.tip b{color:var(--sea)}
+.quick{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.quick button{background:#173A33;color:#BFEADF;border-radius:12px;padding:9px 12px;font-weight:800;font-size:14px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.act{background:var(--panel);border-radius:16px;padding:12px;text-align:left;display:flex;gap:10px;align-items:center;min-height:64px}
+.act .e{font-size:26px;line-height:1}
+.act .t{display:block;font-weight:800;font-size:15px}
+.act .s{display:block;font-size:12px;color:var(--mute)}
+.act .g{display:inline-block;margin-left:4px;font-size:10px;font-weight:800;color:#21110A;background:var(--ember);border-radius:6px;padding:1px 5px;vertical-align:2px}
+.act:disabled{opacity:.35}
+.act:not(:disabled):active{transform:scale(.97)}
+.foot{display:flex;gap:8px;margin-top:14px}
+.foot .btn{font-size:14px;padding:11px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--sand);color:#20160C;font-weight:800;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center;z-index:9}
+.toast.show{opacity:1}
+/* sheets */
+.modal{position:fixed;inset:0;background:rgba(5,10,14,.78);display:flex;align-items:flex-end;justify-content:center;padding:12px;z-index:5}
+.sheet{background:var(--deep);border:1px solid var(--line);border-radius:20px;padding:14px;width:100%;max-width:520px;max-height:94vh;overflow:auto}
+.sheet h2{font-family:Unbounded,Manrope,sans-serif;font-size:18px;margin:0 0 4px}
+.sheet p{margin:0 0 10px;color:var(--sand)}
+.choices2{display:grid;gap:8px;margin-top:8px}
+/* mini-games */
+.mg-scene{position:relative;aspect-ratio:2/1.15;border-radius:16px;overflow:hidden;margin:8px 0 10px}
+.mg-scene svg{position:absolute;inset:0;width:100%;height:100%}
+.target{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;font-size:34px;display:grid;place-items:center;background:rgba(255,255,255,.12);animation:pop .18s ease-out}
+@keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}
+.mg-status{font-weight:800;text-align:center;min-height:24px;margin-bottom:10px;color:var(--ember)}
+.meter{position:relative;height:22px;border-radius:11px;background:#0B151D;overflow:hidden;margin-bottom:12px}
+.meter .zone{position:absolute;top:0;bottom:0;background:rgba(127,191,106,.55)}
+.meter .mk{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:var(--ink);border-radius:3px}
+.meter .fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#FF8A3D,#FFC266);transition:width .08s}
+.path{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:14px;border-radius:14px;background:var(--panel);margin-bottom:8px}
+.path .ic{font-size:28px}
+.path small{display:block;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="layer"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+/* ===== НАСТРОЙКИ: впиши ссылку на своего бота после создания в BotFather ===== */
+const BOT_URL = "https://t.me/YOUR_BOT_NAME";
+const SAVE_KEY = "island_s1_v1";
+const GOAL = 365;
+
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor("#0F1B24"); tg.setBackgroundColor && tg.setBackgroundColor("#0F1B24"); } catch (e) {} }
+const haptic = (t) => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(t || "light"); } catch (e) {} };
+const notify = (t) => { try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(t); } catch (e) {} };
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const chance = (p) => Math.random() < p;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const $ = (s) => document.querySelector(s);
+
+/* ---------- данные ---------- */
+const ROLES = {
+  engineer: { ic: "🛠️", name: "Инженер", d: "Постройки дешевле на 1 бревно и отнимают меньше сил." },
+  nurse:    { ic: "🩺", name: "Медсестра", d: "Быстрее выздоравливаешь, болезни короче." },
+  fisher:   { ic: "🎣", name: "Рыбак", d: "Больше времени подсечь рыбу, ловушка приносит больше." },
+  scout:    { ic: "🧭", name: "Турист", d: "Огонь трением разжигается легче, в походах реже травмы." },
+};
+const ITEMS = {
+  knife:  { ic: "🔪", name: "Нож", d: "Больше дров, можно сделать острогу для рыбалки." },
+  lighter:{ ic: "🔥", name: "Зажигалка", d: "Огонь сразу. Хватит примерно на 30 розжигов." },
+  pot:    { ic: "🍲", name: "Котелок", d: "Можно кипятить воду из ручья." },
+  bottle: { ic: "🧴", name: "Бутылки", d: "Приносишь больше воды, проще собирать дождь." },
+  tarp:   { ic: "⛺", name: "Брезент", d: "Укрытие строится в 2 раза дешевле, ловит дождевую воду." },
+  kit:    { ic: "🩹", name: "Аптечка", d: "3 раза вылечит болезнь или рану." },
+  line:   { ic: "🪝", name: "Леска с крючками", d: "Рыбалка гораздо надёжнее." },
+  mirror: { ic: "🪞", name: "Зеркальце", d: "Сигнал солнцем днём — его видно за километры." },
+};
+const TIPS = [
+  "<b>Правило трёх.</b> Без воздуха — около 3 минут, без укрытия в непогоду — около 3 часов, без воды — около 3 дней, без еды — около 3 недель. Поэтому сначала вода и укрытие, еда потом.",
+  "<b>Морская вода</b> не утоляет жажду: соль заставляет организм терять ещё больше воды.",
+  "<b>Воду из ручья</b> кипяти: доведи до сильного кипения и держи хотя бы минуту — это убивает большинство микробов.",
+  "<b>Дождевая вода</b> — самая безопасная на острове. Собирай её брезентом, большими листьями, в бутылки.",
+  "<b>Укрытие</b> ставь выше линии прилива и не под кокосовыми пальмами — орехи падают внезапно.",
+  "<b>Не спи на голом песке.</b> Подстилка из веток и листьев защищает от холода снизу и насекомых.",
+  "<b>Три костра треугольником</b> — международный сигнал бедствия. Днём кидай в огонь зелёные листья: будет густой белый дым.",
+  "<b>SOS на песке</b> делай огромными буквами, выкладывай камнями или ветками, чтобы было видно с самолёта.",
+  "<b>Зеркальце</b> — один из лучших сигналов: солнечный зайчик видно с самолёта за много километров.",
+  "<b>Тяжёлую работу</b> в жару делай утром и вечером. В полдень сиди в тени, чтобы не терять лишнюю воду с потом.",
+  "<b>Незнакомые ягоды и фрукты</b> лучше не есть: отравление на острове опаснее голода.",
+  "<b>Любой порез</b> в жарком климате быстро воспаляется. Промой его чистой кипячёной водой и закрой.",
+  "<b>Каменная ловушка на отливе:</b> выложи полукруг из камней у берега — с отливом в нём остаётся рыба.",
+  "<b>Первые дни</b> держись у места крушения: спасатели в первую очередь ищут там.",
+  "<b>Энергия — тоже ресурс.</b> Работа на износ без отдыха приводит к ошибкам и травмам.",
+  "<b>Кокосовая вода</b> из зелёных орехов чистая, её можно пить. Но если пить только её литрами, может прихватить живот.",
+  "<b>Огонь</b> — это тепло, чистая вода, готовая еда и сигнал. Береги его от дождя, поставь над ним навес.",
+  "<b>Мокрая одежда</b> на ветру может довести до переохлаждения даже в жару. Суши вещи у костра.",
+  "<b>Храни еду</b> повыше и закрытой: крабы и крысы на островах утаскивают всё, что лежит на земле.",
+  "<b>Паника</b> — главный враг. Остановись, оцени обстановку, составь план — и только потом действуй.",
+];
+const STORY_BEATS = {
+  7: "📍 Неделя на острове. Ты вырезал на пальме семь зарубок — так проще не сбиться со счёта дней.",
+  30: "📍 Месяц на острове. На скале у пещеры ты нашёл чужие зарубки. Здесь кто-то был до тебя…",
+  100: "📍 Сотый день. В обломках нашлась карта пилота: шторм унёс самолёт далеко от курса, остров в стороне от морских путей.",
+  150: "📍 Начинается сезон штормов. Ветра станут сильнее — укрепи укрытие.",
+  240: "📍 Сезон штормов закончился. Самое тяжёлое позади.",
+  300: "📍 На горизонте всё чаще видны огни кораблей. Держи сигнальные костры наготове.",
+  364: "📍 Завтра ровно год. Говорят, в эти дни мимо проходит грузовое судно. Готовь три сигнальных костра и огонь!",
+};
+
+/* ---------- состояние ---------- */
+let S = null, screen = "story", storyStep = 0, pick = { role: null, items: [] }, pending = null, pose = "idle";
+function fresh() {
+  return { v: 1, day: 1, ph: 0, role: pick.role, items: pick.items.slice(),
+    hp: 100, hyd: 80, sat: 80, en: 80, water: 1, raw: 0, food: 1, wood: 0,
+    fire: false, lighter: pick.items.includes("lighter") ? 30 : 0, kit: pick.items.includes("kit") ? 3 : 0,
+    shelter: 0, collector: false, trap: false, signals: 0, sos: false, stream: false, can: false,
+    sick: 0, heat: false, spotted: 0, tipI: rnd(0, TIPS.length - 1), msg: "Ты на берегу. Солнце садится через два часа. С чего начнёшь?",
+    over: false, result: null, best: 0 };
+}
+const has = (it) => S.items.includes(it);
+const REST_CD = 30000;
+const restLeft = () => { const d = Date.now() - (S.restAt || 0); return d >= REST_CD || d < 0 ? 0 : Math.ceil((REST_CD - d) / 1000); };
+const canBoil = () => S.fire && (has("pot") || S.can);
+
+/* ---------- сохранение ---------- */
+const cloudOK = () => { try { return !!(tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")); } catch (e) { return false; } };
+function save() {
+  const data = JSON.stringify(S);
+  try { localStorage.setItem(SAVE_KEY, data); } catch (e) {}
+  try { if (cloudOK()) tg.CloudStorage.setItem(SAVE_KEY, data, () => {}); } catch (e) {}
+}
+function load(cb) {
+  let local = null; try { local = localStorage.getItem(SAVE_KEY); } catch (e) {}
+  const done = (txt) => { try { const o = txt ? JSON.parse(txt) : null; cb(o && o.v === 1 ? o : null); } catch (e) { cb(null); } };
+  try { if (cloudOK()) { tg.CloudStorage.getItem(SAVE_KEY, (err, val) => done(!err && val ? val : local)); return; } } catch (e) {}
+  done(local);
+}
+
+/* ---------- персонаж (SVG) ---------- */
+const SKIN = "#E8B48A", TEE = "#E8743B", SHORTS = "#2F5D7A", HAIR = "#3A2618";
+const SWING = `<animateTransform attributeName="transform" type="rotate" values="-30 9 -82;22 9 -82;-30 9 -82" keyTimes="0;.35;1" dur=".7s" repeatCount="indefinite"/>`;
+function hero(p, x, y, s) {
+  s = s || 1;
+  const head = `<circle cx="0" cy="-100" r="13" fill="${SKIN}"/><path d="M-13 -102 q2 -16 15 -14 q12 2 11 13 q-6 -6 -13 -5 q-8 1 -13 6z" fill="${HAIR}"/>`;
+  const torso = `<rect x="-12" y="-88" width="24" height="38" rx="7" fill="${TEE}"/><rect x="-12" y="-54" width="24" height="16" rx="4" fill="${SHORTS}"/>`;
+  const legs = `<path d="M-6 -40 v38 M6 -40 v38" stroke="${SKIN}" stroke-width="8" stroke-linecap="round"/>`;
+  const arm = (d) => `<path d="${d}" stroke="${SKIN}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let body = "";
+  if (p === "fish") body = legs + torso + arm("M-9 -82 L-14 -60") + arm("M9 -82 L20 -66 L28 -72") + head + `<path d="M24 -70 L96 -128" stroke="#6B4A2B" stroke-width="4" stroke-linecap="round"/>`;
+  else if (p === "chop") body = legs + torso + arm("M-9 -82 L-16 -60") + `<g>${SWING}${arm("M9 -82 L22 -104 L26 -118")}<path d="M26 -118 L30 -142" stroke="#6B4A2B" stroke-width="5"/><path d="M24 -146 l14 -2 l-2 14z" fill="#B9C4CC"/></g>` + head;
+  else if (p === "chopUp") body = legs + torso + arm("M-9 -82 L-3 -104 L6 -124") + arm("M9 -82 L11 -104 L6 -124") + head + `<path d="M6 -124 L-16 -146" stroke="#6B4A2B" stroke-width="5" stroke-linecap="round"/><path d="M-24 -156 l12 -2 l4 14 l-12 4z" fill="#B9C4CC"/>`;
+  else if (p === "chopDown") body = legs + `<g transform="rotate(14 0 -40)">${torso}${head}</g>` + arm("M-2 -80 L18 -70 L32 -66") + arm("M14 -78 L32 -66") + `<path d="M32 -66 L60 -62" stroke="#6B4A2B" stroke-width="5" stroke-linecap="round"/><path d="M54 -68 h12 v10 l-6 6 l-6 -6z" fill="#B9C4CC"/>`;
+  else if (p === "fire") body = `<path d="M-6 -40 l-16 22 l18 16 M6 -40 l14 24 l-4 14" stroke="${SKIN}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` + `<g transform="translate(0 18)">${torso}${arm("M-9 -82 L4 -64 L12 -60")}${arm("M9 -82 L18 -66 L14 -60")}${head}</g><path d="M14 -64 v54" stroke="#8A6A42" stroke-width="4"/>`;
+  else if (p === "gather") body = legs + torso + arm("M-9 -82 L-16 -60") + arm("M9 -82 L20 -110 L22 -126") + head;
+  else if (p === "build") body = legs + torso + arm("M-9 -82 L-18 -62") + `<g>${SWING}${arm("M9 -82 L26 -96")}<path d="M26 -96 L42 -106" stroke="#6B4A2B" stroke-width="5"/><rect x="38" y="-116" width="10" height="16" rx="2" fill="#8C979F"/></g>` + head;
+  else if (p === "rest") body = `<path d="M-6 -22 h34 M6 -18 h32" stroke="${SKIN}" stroke-width="8" stroke-linecap="round"/><g transform="translate(0 30)">${torso}${arm("M-9 -82 L-14 -56")}${arm("M9 -82 L16 -58")}${head}</g>`;
+  else if (p === "walk") body = `<path d="M-6 -40 l-8 38 M6 -40 l10 38" stroke="${SKIN}" stroke-width="8" stroke-linecap="round"/>` + torso + arm("M-9 -82 L-18 -60") + arm("M9 -82 L18 -60") + head + `<path d="M20 -62 v58" stroke="#6B4A2B" stroke-width="4"/>`;
+  else body = legs + torso + arm("M-9 -82 L-14 -58") + arm("M9 -82 L14 -58") + head;
+  return `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="0" rx="20" ry="4" fill="rgba(0,0,0,.2)"/>${body}</g>`;
+}
+function skyFor(nightMode) {
+  return nightMode ? `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B2A48"/><stop offset="1" stop-color="#E07A4D"/></linearGradient></defs><rect width="400" height="200" fill="url(#g)"/><circle cx="330" cy="40" r="13" fill="#F4EEE2"/>`
+    : `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8EC5E8"/><stop offset="1" stop-color="#F3D9A4"/></linearGradient></defs><rect width="400" height="200" fill="url(#g)"/><circle cx="64" cy="42" r="17" fill="#FFE7A3"/>`;
+}
+const palm = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s || 1})"><path d="M0 0 q5 -50 -8 -92" stroke="#6B4A2B" stroke-width="7" fill="none"/><path d="M-8 -92 q-34 -6 -50 12 M-8 -92 q30 -14 50 4 M-8 -92 q-16 -26 -40 -28 M-8 -92 q18 -28 40 -26" stroke="#4E8F4A" stroke-width="8" fill="none" stroke-linecap="round"/></g>`;
+function sceneSVG() {
+  const nightMode = S.ph >= 1;
+  const sea = nightMode ? "#1E4A5A" : "#3FA796", sand = nightMode ? "#8F7C5C" : "#EBD9B4";
+  const fireG = S.fire ? `<g transform="translate(250 168)"><path d="M-12 2 h24" stroke="#4A3B2B" stroke-width="5"/><g class="flick"><path d="M-9 0 Q0 -32 9 0Z" fill="#FF8A3D"/><path d="M-4 0 Q0 -16 4 0Z" fill="#FFC266"/></g></g>` : `<path d="M238 170 h24" stroke="#4A3B2B" stroke-width="5"/>`;
+  const sh = ["", `<path d="M286 168 L318 136 L350 168" fill="none" stroke="#6B4A2B" stroke-width="6"/>`,
+    `<path d="M282 170 L318 128 L354 170Z" fill="#7A5A35"/><path d="M310 170 L318 150 L326 170Z" fill="#3B2A18"/>`,
+    `<path d="M280 146 L318 116 L356 146Z" fill="#6B4A2B"/><rect x="286" y="146" width="64" height="18" fill="#8A6A42"/><path d="M290 164v12M346 164v12" stroke="#5A3F23" stroke-width="5"/>`][S.shelter];
+  let sig = ""; const sp = [[40, 178], [66, 164], [92, 178]];
+  for (let i = 0; i < S.signals; i++) sig += `<path d="M${sp[i][0] - 9} ${sp[i][1]} l9 -14 l9 14Z" fill="#7A5A35"/>`;
+  const sos = S.sos ? `<text x="140" y="192" font-family="Unbounded,sans-serif" font-weight="800" font-size="15" fill="#F4EEE2" opacity=".8">SOS</text>` : "";
+  const trap = S.trap ? `<path d="M10 140 q20 10 40 0" stroke="#9AA3A8" stroke-width="5" fill="none" stroke-dasharray="6 4"/>` : "";
+  const coll = S.collector ? `<path d="M364 150 l20 -6 l0 12 z" fill="#5C8FB0"/><path d="M372 156 v14" stroke="#6B4A2B" stroke-width="3"/>` : "";
+  return `<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Лагерь на острове">
+    ${skyFor(nightMode)}<rect y="122" width="400" height="24" fill="${sea}"/>
+    <path d="M0 140 Q100 128 200 136 T400 132 V200 H0Z" fill="${sand}"/>
+    ${palm(378, 176, 1)}${trap}${coll}${sh}${sig}${sos}${fireG}
+    ${hero(pose, 196, 182, 0.95)}
+  </svg>`;
+}
+
+/* ---------- действия ---------- */
+function shelterCost() { let c = [3, 4, 5][S.shelter]; if (has("tarp")) c = Math.ceil(c / 2); if (S.role === "engineer") c = Math.max(1, c - 1); return c; }
+const eng = (n) => (S.role === "engineer" ? n - 5 : n);
+const logs = (n) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? "бревно" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "бревна" : "брёвен");
+
+const ACTIONS = [
+  { id: "water", e: "💧", t: "Вода", s: () => (S.stream ? "кокосы + ручей" : "кокосы"), cost: () => 20, ok: () => true, game: "coco", pose: "gather",
+    run(q) {
+      const clean = [0, 1, 1, 2, 3][q] || 0; let raw = 0;
+      if (S.stream) raw = 2 + (has("bottle") ? 2 : 0);
+      S.water += clean; S.raw += raw;
+      const c = clean ? `Сбил ${q} ${q === 1 ? "кокос" : q < 5 ? "кокоса" : "кокосов"}: +${clean} л чистой воды.` : "Кокосы не поймал.";
+      return raw ? `${c} Из ручья набрал ${raw} л сырой воды.${canBoil() ? " Вскипяти её!" : " Сырую воду нужно кипятить."}` : `${c}${S.stream ? "" : " Исследуй остров — вдруг найдёшь ручей."}`;
+    } },
+  { id: "food", e: "🐚", t: "Собирать еду", s: () => "берег, моллюски", cost: () => 20, ok: () => true, game: "shell", pose: "gather",
+    run(q) {
+      if (chance(0.15)) { pending = EV_BERRY; return "На опушке ты заметил куст с яркими ягодами…"; }
+      const n = [0, 1, 1, 2, 3][q] || 0; S.food += n; return n ? `Собрал еды: +${n}.` : "Ничего толком не собрал — краб оказался быстрее.";
+    } },
+  { id: "fish", e: "🎣", t: "Рыбалка", s: () => (has("line") ? "леска" : has("knife") ? "острога" : "нужна леска или нож"), cost: () => 25,
+    ok: () => has("line") || has("knife"), game: "fish", pose: "fish",
+    run(q) { if (!q) return "Рыба сорвалась."; const n = rnd(2, 3) + (S.role === "fisher" ? 1 : 0) + (q === 2 ? 1 : 0); S.food += n; return q === 2 ? `Идеальная подсечка! +${n} еды.` : `Улов! +${n} еды.`; } },
+  { id: "wood", e: "🪵", t: "Дрова", s: () => "рубить сухие ветки", cost: () => 20, ok: () => true, game: "chop", pose: "chop",
+    run(q) { const n = q + (has("knife") ? 1 : 0) + (q === 3 ? 1 : 0); S.wood += n; return n ? `Нарубил ${logs(n)}.` + (q === 3 ? " Все удары точные!" : "") : "Ни одного точного удара — ветки не поддались."; } },
+  { id: "fire", e: "🔥", t: "Огонь", s: () => (S.fire ? "уже горит" : S.lighter > 0 ? `зажигалка (${S.lighter})` : "трением, 2 бревна"), cost: () => (S.lighter > 0 ? 10 : 30),
+    ok: () => !S.fire && S.wood >= 2, game: () => (S.lighter > 0 ? null : "friction"), pose: "fire",
+    run(q) {
+      S.wood -= 2;
+      if (S.lighter > 0) { S.lighter--; S.fire = true; return "Огонь горит! Тепло, кипяток и сигнал теперь доступны."; }
+      if (q) { S.fire = true; return "Ладони стёрты, но огонь трением получился!"; }
+      return "Дым был, но огонь не занялся. Растопка прогорела — нужно больше скорости.";
+    } },
+  { id: "build", e: "🏗️", t: "Строить", s: () => "укрытие, сигналы, ловушка", cost: () => 0, ok: () => true, menu: true },
+  { id: "explore", e: "🧭", t: "Исследовать", s: () => "выбрать маршрут", cost: () => 30, ok: () => true, game: "path", pose: "walk",
+    run(q) { return explore(q); } },
+  { id: "rest", e: "😴", t: "Отдых", s: () => (restLeft() ? `можно через ${restLeft()} с` : "+35 сил"), cost: () => 0, ok: () => restLeft() === 0, pose: "rest",
+    run() { S.restAt = Date.now(); S.en = clamp(S.en + 35, 0, 100); S.hp = clamp(S.hp + 3, 0, 100); return "Отдохнул в тени. Силы возвращаются."; } },
+];
+const BUILDS = [
+  { id: "shelter", e: "🏕️", t: "Укрытие", s: () => (S.shelter >= 3 ? "хижина готова" : `уровень ${S.shelter + 1}: ${logs(shelterCost())}`), cost: () => eng(30),
+    ok: () => S.shelter < 3 && S.wood >= shelterCost(),
+    run() { S.wood -= shelterCost(); S.shelter++; return ["", "Навес из веток: от солнца и лёгкого дождя.", "Шалаш с подстилкой: держит ливень и ночной холод.", "Крепкая хижина на сваях: не страшен даже шторм."][S.shelter]; } },
+  { id: "collector", e: "🌧️", t: "Сборник дождя", s: () => (S.collector ? "готов" : has("tarp") || has("bottle") ? "2 бревна" : "нужен брезент или бутылки"), cost: () => eng(20),
+    ok: () => !S.collector && (has("tarp") || has("bottle")) && S.wood >= 2,
+    run() { S.wood -= 2; S.collector = true; return "Натянул сборник дождевой воды. Каждый дождь — это запас чистой воды."; } },
+  { id: "trap", e: "🐟", t: "Ловушка для рыбы", s: () => (S.trap ? "работает" : "камни на отливе"), cost: () => eng(35), ok: () => !S.trap,
+    run() { S.trap = true; return "Выложил каменную ловушку на отливе. Каждый день в ней будет оставаться рыба."; } },
+  { id: "signal", e: "🆘", t: "Сигнал", s: () => (S.signals < 3 ? `костёр ${S.signals + 1}/3: 3 бревна` : S.sos ? "всё готово" : "SOS на песке"), cost: () => 25,
+    ok: () => (S.signals < 3 && S.wood >= 3) || (S.signals >= 3 && !S.sos),
+    run() {
+      if (S.signals < 3) { S.wood -= 3; S.signals++; return S.signals === 3 ? "Три сигнальных костра треугольником готовы — международный знак бедствия." : `Сложил сигнальный костёр ${S.signals}/3.`; }
+      S.sos = true; return "Выложил огромное SOS камнями на песке.";
+    } },
+];
+BUILDS.forEach((b) => { b.game = "build"; b.pose = "build"; });
+const QUICK = [
+  { id: "boil", t: "♨️ Вскипятить", cost: () => 5, ok: () => canBoil() && S.raw > 0, run() { const n = S.raw; S.water += n; S.raw = 0; return `Вскипятил ${n} л. Теперь эту воду можно пить.`; } },
+  { id: "heal", t: "💊 Лечиться", cost: () => 5, ok: () => S.kit > 0 && (S.sick > 0 || S.hp < 75), run() { S.kit--; S.sick = 0; S.hp = clamp(S.hp + 20, 0, 100); return "Обработал раны, принял таблетки. Стало лучше."; } },
+];
+const PATHS = [
+  { ic: "🪨", t: "К скалам", d: "обломки самолёта, но острые камни" },
+  { ic: "🌴", t: "В джунгли", d: "здесь может быть пресная вода" },
+  { ic: "🏖️", t: "Вдоль берега", d: "плавник и выброшенные вещи" },
+];
+function explore(q) {
+  const injP = (S.role === "scout" ? 0.5 : 1) * [0.22, 0.1, 0.06][q];
+  if (q === 1 && !S.stream && chance(0.6)) { S.stream = true; return "В джунглях ты нашёл ручей с пресной водой! Воду из него нужно кипятить."; }
+  if (q !== 1 && !S.stream && chance(0.12)) { S.stream = true; return "По пути наткнулся на ручей с пресной водой! Воду из него нужно кипятить."; }
+  if (chance(injP)) {
+    if (S.kit > 0) { S.kit--; S.hp -= 5; return "Порезался о камни, но сразу обработал рану аптечкой. −5 здоровья."; }
+    S.hp -= 15; return "Порезался о камни, рану нечем обработать. −15 здоровья.";
+  }
+  const r = Math.random();
+  if (q === 0) {
+    if (r < 0.35) { S.food += 3; return "В обломках — ящик с консервами: +3 еды."; }
+    if (r < 0.55 && !S.can && !has("pot")) { S.can = true; return "Нашёл большую жестяную банку — в ней можно кипятить воду!"; }
+    if (r < 0.75) { S.kit += 2; return "В обломках нашлась бортовая аптечка: +2 лечения."; }
+    return "Обломки пустые: всё ценное уже смыло волнами.";
+  }
+  if (q === 1) { if (r < 0.5) { S.food += 2; return "Нашёл спелые бананы — их точно можно есть: +2 еды."; } return "Джунгли густые. Ничего, кроме москитов."; }
+  if (r < 0.55) { const n = rnd(3, 5); S.wood += n; return `Собрал сухой плавник: +${logs(n)}.`; }
+  if (r < 0.75) { S.food += 2; return "Волны выбросили сетку с ракушками: +2 еды."; }
+  return "Прошёл вдоль берега. Ничего нового, но теперь ты лучше знаешь остров.";
+}
+
+/* ---------- события ---------- */
+const EV_BERRY = { title: "Незнакомые ягоды", text: "Яркие ягоды выглядят аппетитно. Ты не знаешь, что это за растение.",
+  opts: [ { t: "Съесть", run() { if (chance(0.45)) { S.sick = Math.max(S.sick, 2); return "Через час скрутило живот. Ты отравился."; } S.food += 1; return "Повезло: ягоды съедобные. +1 еда."; } },
+          { t: "Не рисковать", run() { return "Правильно. Отравление на острове опаснее, чем пара часов голода."; } } ] };
+const EV_PLANE = { title: "Самолёт!", text: "Высоко в небе гудит самолёт. Есть несколько секунд.", stay: true,
+  opts: [ { t: "Подать сигнал", run() {
+            if ((S.fire && S.signals >= 1) || has("mirror") || S.sos) { S.spotted++; notify("success"); return "Самолёт качнул крыльями — тебя заметили! Остров отметят на карте. Это поможет в конце сезона."; }
+            return "Ты машешь руками, но с такой высоты человека не видно. Нужны огонь, дым, зеркальце или SOS."; } },
+          { t: "Махать руками", run() { return "Самолёт улетел. С высоты человек — меньше точки. Нужен настоящий сигнал."; } } ] };
+
+function morningEvent() {
+  S.heat = false;
+  const beat = STORY_BEATS[S.day] || "";
+  if (S.day <= 3) return beat;
+  const stormP = S.day >= 150 && S.day < 240 ? 0.18 : 0.07;
+  let ev = "";
+  if (chance(stormP)) {
+    const broke = [];
+    if (S.trap && chance(0.3)) { S.trap = false; broke.push("размыло ловушку"); }
+    if (S.collector && S.shelter < 3 && chance(0.25)) { S.collector = false; broke.push("сорвало сборник воды"); }
+    if (S.shelter >= 2) ev = "🌪️ Ночью был шторм, но укрытие выдержало." + (broke.length ? " Только " + broke.join(" и ") + "." : "");
+    else { S.hp -= 15; S.en = clamp(S.en - 15, 0, 100); S.fire = false; if (S.shelter > 0 && chance(0.5)) S.shelter--; ev = "🌪️ Шторм! Ветер разметал лагерь, костёр погас. −15 здоровья." + (broke.length ? " Ещё " + broke.join(" и ") + "." : ""); }
+    return [beat, ev].filter(Boolean).join("<br><br>");
+  }
+  const r = Math.random();
+  if (r < 0.14) { const n = S.collector ? 4 : has("bottle") || has("tarp") ? 1 : 0; S.water += n; const out = S.shelter < 1 && S.fire; if (out) S.fire = false; ev = `🌧️ Ливень. ${n ? `Собрал ${n} л дождевой воды.` : "Воду собрать было не во что."}${out ? " Огонь без навеса залило." : ""}`; }
+  else if (r < 0.24) { S.heat = true; ev = "☀️ Сильная жара. Сегодня понадобится больше воды."; }
+  else if (r < 0.29 && S.food > 0) { S.food--; ev = "🦀 Ночью краб утащил часть еды. −1 еда."; }
+  else if (r < 0.35) { if (chance(0.5)) { S.food += 2; ev = "📦 Волной выбросило ящик: +2 еды."; } else { S.wood += 3; ev = "🌊 На берег выбросило доски от самолёта: +3 бревна."; } }
+  else if (r < 0.39 && S.day > 5) { pending = EV_PLANE; ev = "✈️ Слышишь гул в небе…"; }
+  else if (r < 0.43) { S.hp -= 8; ev = "🪼 Наступил на медузу у берега. −8 здоровья."; }
+  else if (r < 0.45) { S.sick = Math.max(S.sick, 2); ev = "🤒 Тебя лихорадит. Отдыхай, пей больше воды, лечись."; }
+  return [beat, ev].filter(Boolean).join("<br><br>");
+}
+
+function night() {
+  const need = S.heat ? 3 : 2; let got = Math.min(need, S.water); S.water -= got; const notes = [];
+  if (got < need && S.raw > 0) { const r = Math.min(need - got, S.raw); S.raw -= r; got += r; if (chance(0.45)) { S.sick = Math.max(S.sick, 2); notes.push("Сырая вода из ручья — тебя знобит, ты заболел."); } }
+  if (got >= need) S.hyd = clamp(S.hyd + 35, 0, 100);
+  else { S.hyd = clamp(S.hyd - Math.round(34 * (need - got) / need) - 10, 0, 100); notes.push("Не хватило воды. Жажда становится опасной."); }
+  if (S.trap) S.food += rnd(1, 2) + (S.role === "fisher" ? 1 : 0);
+  if (S.food >= 1) { S.food--; S.sat = clamp(S.sat + 15, 0, 100); } else { S.sat = clamp(S.sat - 15, 0, 100); notes.push("Лёг спать голодным."); }
+  if (S.fire) { if (S.wood >= 1) S.wood--; else { S.fire = false; notes.push("Дрова кончились — костёр погас."); } }
+  S.en = clamp(S.en + 30 + S.shelter * 10 + (S.fire ? 5 : 0), 0, 100);
+  if (S.hyd <= 0) S.hp -= 30;
+  if (S.sat <= 0) S.hp -= 6;
+  if (S.sick > 0) { S.hp -= S.role === "nurse" ? 5 : 10; S.sick = Math.max(0, S.sick - (S.role === "nurse" ? 2 : 1)); }
+  if (S.hyd > 50 && S.sat > 30 && S.sick === 0) S.hp += 4 + (S.role === "nurse" ? 4 : 0);
+  S.hp = clamp(S.hp, 0, 100);
+  if (S.hp <= 0) return finish(false, S.hyd <= 0 ? "обезвоживание" : S.sick ? "болезнь" : S.sat <= 0 ? "истощение" : "раны");
+  S.day++; S.ph = 0; S.tipI = (S.tipI + 1) % TIPS.length;
+  if (S.day > GOAL) return finale();
+  const ev = morningEvent();
+  if (S.hp <= 0) return finish(false, "шторм");
+  S.msg = [notes.join(" "), ev].filter(Boolean).join(" ") || "Новый день на острове.";
+}
+function finale() { finish(true, (S.fire && S.signals >= 3) || S.spotted >= 2 || (has("mirror") && S.signals >= 1) || (S.sos && S.spotted >= 1) ? "rescued" : "survived"); }
+function finish(win, why) { S.over = true; S.result = { win, why, day: Math.min(S.day, GOAL) }; S.best = Math.max(S.best || 0, S.result.day); notify(win ? "success" : "error"); }
+
+/* ---------- ход ---------- */
+function startAction(a) {
+  if (S.over || pending) return;
+  if (a.menu) return openBuild();
+  if (!a.ok()) return;
+  const c = a.cost();
+  if (S.en < c) { toast(restLeft() ? `Не хватает сил. Отдых через ${restLeft()} с` : "Не хватает сил — отдохни"); notify("warning"); return; }
+  const g = typeof a.game === "function" ? a.game() : a.game;
+  if (g) openGame(g, a, (q) => complete(a, q)); else complete(a, 1);
+}
+function complete(a, q) {
+  closeLayer();
+  S.en = clamp(S.en - a.cost(), 0, 100);
+  pose = a.pose || "idle";
+  S.msg = a.run(q);
+  S.hp = clamp(S.hp, 0, 100);
+  if (S.hp <= 0) finish(false, "раны");
+  else if (!pending && !a.quick) advance();
+  save(); render();
+}
+function advance() { S.ph++; if (S.ph >= 2) { const m = S.msg; night(); pose = "idle"; if (!S.over) S.msg = (m ? m + "<br><br>" : "") + "<b>Утро, день " + S.day + ".</b> " + S.msg; } }
+function choose(i) {
+  const ev = pending; pending = null; haptic();
+  S.msg = ev.opts[i].run();
+  if (S.hp <= 0) finish(false, "болезнь");
+  if (!S.over && !ev.stay) advance();
+  save(); render();
+}
+QUICK.forEach((q) => (q.quick = true));
+
+/* ---------- мини-игры ---------- */
+let mgTimers = [], mgRAF = 0;
+function clearMG() { mgTimers.forEach(clearTimeout); mgTimers = []; cancelAnimationFrame(mgRAF); }
+function closeLayer() { clearMG(); $("#layer").innerHTML = ""; }
+function sheet(html) { $("#layer").innerHTML = `<div class="modal"><div class="sheet">${html}</div></div>`; }
+const later = (f, ms) => mgTimers.push(setTimeout(f, ms));
+
+function gameScene(p, extra, nightMode) {
+  return `<svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMid slice">${skyFor(nightMode).replace('height="200"', 'height="230"')}
+    <rect y="136" width="400" height="30" fill="${nightMode ? "#1E4A5A" : "#3FA796"}"/><path d="M0 156 Q100 146 200 152 T400 150 V230 H0Z" fill="${nightMode ? "#8F7C5C" : "#EBD9B4"}"/>
+    ${extra || ""}${hero(p, p === "fish" ? 120 : 150, 210, 1.05)}</svg>`;
+}
+function openGame(kind, a, done) {
+  clearMG();
+  const night = S.ph >= 1;
+  const titles = { coco: "Сбей кокосы", shell: "Собери моллюсков", fish: "Рыбалка", chop: "Руби в ритм", friction: "Огонь трением", build: "Строим", path: "Куда идёшь?" };
+  const hints = { coco: "Тапай по кокосам, пока они не упали в траву.", shell: "Хватай ракушки, пока их не смыло волной.", fish: "Жди, пока поплавок нырнёт, — и сразу подсекай!", chop: "Бей, когда метка в зелёной зоне. С каждым поленом быстрее. Можно тапать прямо по полену.", friction: "Тапай как можно быстрее, пока палочка не задымится!", build: "Стучи, чтобы собрать постройку.", path: "От маршрута зависит, что найдёшь и чем рискуешь." };
+  if (kind === "path") {
+    sheet(`<h2>${titles.path}</h2><p>${hints.path}</p>${PATHS.map((p, i) => `<button class="path" data-p="${i}"><span class="ic">${p.ic}</span><span><b>${p.t}</b><small>${p.d}</small></span></button>`).join("")}<button class="btn ghost" id="mgx">Передумал</button>`);
+    document.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { haptic(); done(+b.dataset.p); }));
+    $("#mgx").onclick = closeLayer; return;
+  }
+  sheet(`<h2>${titles[kind]}</h2><p>${hints[kind]}</p><div class="mg-scene" id="mgs"></div><div class="mg-status" id="mgst" aria-live="polite"></div><div id="mgc"></div>`);
+  const sc = $("#mgs"), st = $("#mgst"), ctl = $("#mgc");
+  const setScene = (p, extra) => (sc.innerHTML = gameScene(p, extra, night) + (sc.querySelector(".tg-wrap") ? sc.querySelector(".tg-wrap").outerHTML : ""));
+  if (kind === "coco" || kind === "shell") {
+    const icon = kind === "coco" ? "🥥" : "🐚"; let caught = 0, n = 0; const total = 4;
+    setScene("gather", kind === "coco" ? palm(260, 200, 1.4) : "");
+    st.textContent = `0 / ${total}`;
+    const spawn = () => {
+      if (n >= total) { later(() => done(caught), 450); return; }
+      n++;
+      const b = document.createElement("button"); b.className = "target"; b.textContent = icon; b.setAttribute("aria-label", "Поймать");
+      b.style.left = (kind === "coco" ? rnd(52, 88) : rnd(12, 88)) + "%"; b.style.top = (kind === "coco" ? rnd(12, 40) : rnd(66, 86)) + "%";
+      let hit = false;
+      b.onclick = () => { if (hit) return; hit = true; caught++; haptic("medium"); st.textContent = `${caught} / ${total}`; b.remove(); };
+      sc.appendChild(b);
+      const life = kind === "coco" ? 950 : 1100;
+      later(() => { if (!hit) b.remove(); spawn(); }, life);
+    };
+    later(spawn, 500);
+  } else if (kind === "fish") {
+    const win = (has("line") ? 900 : 650) + (S.role === "fisher" ? 250 : 0);
+    let state = "wait", t0 = 0;
+    const floatEl = (cls) => (cls === "dip" ? `<ellipse cx="216" cy="152" rx="16" ry="4" fill="none" stroke="#F4EEE2" stroke-width="2" opacity=".8"/><ellipse cx="216" cy="152" rx="28" ry="7" fill="none" stroke="#F4EEE2" stroke-width="1.5" opacity=".45"/>` : "") + `<g class="${cls}"><circle cx="216" cy="148" r="6" fill="#FF5E57"/><rect x="214" y="138" width="4" height="8" fill="#F4EEE2"/></g><path d="M222 82 Q230 120 216 142" stroke="#DDE" stroke-width="1.2" fill="none"/>`;
+    setScene("fish", floatEl("bob"));
+    st.textContent = "Ждём поклёвку…";
+    ctl.innerHTML = `<button class="btn" id="hook">Подсечь!</button>`;
+    later(() => { state = "bite"; t0 = performance.now(); setScene("fish", floatEl("dip")); st.textContent = "🐟 КЛЮЁТ!"; notify("warning");
+      later(() => { if (state === "bite") { state = "done"; st.textContent = "Поздно — рыба ушла."; later(() => done(0), 700); } }, win); }, rnd(1500, 4200));
+    $("#hook").onclick = () => {
+      if (state === "wait") { state = "done"; st.textContent = "Рано! Рыбу спугнул."; notify("error"); later(() => done(0), 700); }
+      else if (state === "bite") { state = "done"; const dt = performance.now() - t0; const perfect = dt < win * 0.4; notify("success"); st.textContent = perfect ? "Идеально!" : "Есть!"; later(() => done(perfect ? 2 : 1), 600); }
+    };
+  } else if (kind === "chop") {
+    const SPEEDS = [0.95, 1.3, 1.7], W = 0.2;
+    let hits = 0, swings = 0, pos = 0, dir = 1, lastT = performance.now(), busy = false, zone = 0;
+    const stump = `<rect x="196" y="178" width="38" height="34" rx="3" fill="#6B4A2B"/><ellipse cx="215" cy="178" rx="19" ry="5" fill="#B48C58"/><path d="M203 196 v10 M222 190 v14" stroke="#4E3520" stroke-width="2"/>`;
+    const logWhole = `<rect x="204" y="148" width="22" height="30" rx="2" fill="#9C7444"/><ellipse cx="215" cy="148" rx="11" ry="4" fill="#E0BC86"/><ellipse cx="215" cy="148" rx="5" ry="2" fill="none" stroke="#B48C58"/>`;
+    const logSplit = `<g transform="rotate(-24 204 176)"><rect x="200" y="148" width="11" height="30" rx="2" fill="#9C7444"/><rect x="209" y="148" width="2" height="30" fill="#E0BC86"/></g><g transform="rotate(24 226 176)"><rect x="219" y="148" width="11" height="30" rx="2" fill="#9C7444"/><rect x="219" y="148" width="2" height="30" fill="#E0BC86"/></g>
+      <g fill="#E0BC86"><rect x="238" y="140" width="6" height="3" transform="rotate(30 240 141)"/><rect x="190" y="136" width="5" height="3" transform="rotate(-25 192 137)"/><rect x="246" y="156" width="4" height="3"/><rect x="184" y="152" width="4" height="3"/><rect x="212" y="126" width="5" height="3" transform="rotate(60 214 127)"/></g>`;
+    const bounce = `<text x="246" y="140" font-family="Unbounded,sans-serif" font-weight="800" font-size="16" fill="#FF5E57">тук</text>`;
+    const pile = () => Array.from({ length: hits }, (_, i) => `<rect x="${262 + i * 4}" y="${198 - i * 8}" width="34" height="8" rx="4" fill="#9C7444" stroke="#6B4A2B"/>`).join("");
+    const draw = (p, log) => setScene(p, stump + log + pile());
+    const newZone = () => { zone = 0.08 + Math.random() * (0.84 - W); const z = $("#zn"); if (z) z.style.left = zone * 100 + "%"; };
+    draw("chopUp", logWhole);
+    ctl.innerHTML = `<div class="meter"><div class="zone" id="zn" style="width:${W * 100}%"></div><div class="mk" id="mk"></div></div><button class="btn" id="hit">Рубить!</button>`;
+    newZone();
+    st.textContent = "Полено 1 из 3";
+    const mk = $("#mk");
+    const loop = (t) => { const dt = (t - lastT) / 1000; lastT = t; pos += dir * SPEEDS[Math.min(swings, 2)] * dt; if (pos > 1) { pos = 1; dir = -1; } if (pos < 0) { pos = 0; dir = 1; } mk.style.left = pos * 100 + "%"; mgRAF = requestAnimationFrame(loop); };
+    mgRAF = requestAnimationFrame(loop);
+    const hit = () => {
+      if (busy || swings >= 3) return; busy = true; swings++;
+      const good = pos >= zone && pos <= zone + W;
+      if (good) { hits++; haptic("heavy"); } else notify("error");
+      draw("chopDown", good ? logSplit : logWhole + bounce);
+      st.textContent = good ? `Расколол! 🪵 ${hits} / 3` : `Мимо, топор отскочил · 🪵 ${hits} / 3`;
+      if (swings >= 3) { cancelAnimationFrame(mgRAF); later(() => done(hits), 800); return; }
+      later(() => { newZone(); draw("chopUp", logWhole); st.textContent = `Полено ${swings + 1} из 3`; busy = false; }, 550);
+    };
+    $("#hit").onclick = hit; sc.onclick = hit;
+  } else if (kind === "friction") {
+    let heat = 0, active = true; const add = S.role === "scout" ? 11 : 8, limit = 8000; const start = performance.now(); let last = start;
+    setScene("fire");
+    ctl.innerHTML = `<div class="meter"><div class="fill" id="fillb" style="width:0%"></div></div><button class="btn" id="rub">Тереть!</button>`;
+    const fb = $("#fillb");
+    const loop = (t) => { const dt = (t - last) / 1000; last = t; if (heat < 100) heat = Math.max(0, heat - 16 * dt); fb.style.width = heat + "%";
+      const left = Math.max(0, (limit - (t - start)) / 1000); st.textContent = `Жар: ${Math.round(heat)}% · ${left.toFixed(1)} с`;
+      if (heat >= 100 && active) { active = false; notify("success"); st.textContent = "Пошёл дым — огонь!"; later(() => done(1), 700); return; }
+      if (t - start > limit && active) { active = false; st.textContent = "Не хватило жара…"; notify("error"); later(() => done(0), 700); return; }
+      mgRAF = requestAnimationFrame(loop); };
+    mgRAF = requestAnimationFrame(loop);
+    $("#rub").onclick = () => { if (!active) return; heat = Math.min(100, heat + add); haptic("light"); };
+  } else if (kind === "build") {
+    let k = 0; const need = 6;
+    setScene("build", `<g transform="translate(240 206)"><path d="M0 0 L30 -46 L60 0" fill="none" stroke="#6B4A2B" stroke-width="6"/></g>`);
+    ctl.innerHTML = `<div class="meter"><div class="fill" id="fillb" style="width:0%"></div></div><button class="btn" id="hm">Стучать</button>`;
+    st.textContent = "0 / " + need;
+    $("#hm").onclick = () => { if (k >= need) return; k++; haptic("medium"); $("#fillb").style.width = (k / need) * 100 + "%"; st.textContent = k + " / " + need; if (k >= need) { notify("success"); later(() => done(1), 450); } };
+  }
+}
+
+/* ---------- отрисовка ---------- */
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 1800); }
+const bar = (lab, v, col) => `<div class="stat"><label><span>${lab}</span><span>${Math.round(v)}</span></label><div class="bar"><i style="width:${v}%;background:${v < 25 ? "var(--danger)" : col}"></i></div></div>`;
+const tile = (a) => { const ok = a.ok(); const g = typeof a.game === "function" ? a.game() : a.game; const c = a.cost();
+  return `<button class="act" data-a="${a.id}" ${ok ? "" : "disabled"}><span class="e">${a.e}</span><span><span class="t">${a.t}${g && g !== "path" ? '<span class="g">игра</span>' : ""}</span><span class="s">${a.s()}${c ? ` · −${c}⚡` : ""}</span></span></button>`; };
+
+function render() {
+  const app = $("#app");
+  if (screen === "story") return renderStory(app);
+  if (screen === "role") return renderRole(app);
+  if (screen === "items") return renderItems(app);
+  if (S.over) return renderEnd(app);
+  const chip = (w, t) => `<span class="chip${w ? " warn" : ""}">${t}</span>`;
+  const q = QUICK.filter((x) => x.ok());
+  app.innerHTML = `
+    <div class="top"><div class="day">День ${S.day} <span>/ ${GOAL}</span></div><div class="who">${ROLES[S.role].ic} ${ROLES[S.role].name} · <span class="ph">${S.ph === 0 ? "☀️ утро" : "🌅 вечер"}</span></div></div>
+    <div class="scene">${sceneSVG()}</div>
+    <div class="items">${S.items.map((k) => `<span>${ITEMS[k].ic} ${ITEMS[k].name}</span>`).join("")}${S.can ? "<span>🥫 Банка</span>" : ""}${S.kit && !has("kit") ? `<span>🩹 Аптечка ×${S.kit}</span>` : ""}</div>
+    <div class="stats">${bar("❤️ Здоровье", S.hp, "var(--leaf)")}${bar("💧 Вода в теле", S.hyd, "var(--sky)")}${bar("🍖 Сытость", S.sat, "var(--ember)")}${bar("⚡ Силы", S.en, "var(--sand2)")}</div>
+    <div class="res">${chip(S.water < 2, `💧 ${S.water} л`)}${S.raw ? chip(false, `🚱 ${S.raw} л сырой`) : ""}${chip(S.food < 1, `🍖 ${S.food}`)}${chip(false, `🪵 ${S.wood}`)}${S.fire ? chip(false, "🔥 огонь") : chip(true, "огня нет")}${S.sick ? chip(true, "🤒 болен") : ""}${S.heat ? chip(true, "☀️ жара") : ""}</div>
+    <div class="card"><div class="log">${S.msg || ""}</div></div>
+    ${q.length ? `<div class="quick">${q.map((x) => `<button data-q="${x.id}">${x.t}</button>`).join("")}</div>` : ""}
+    <div class="acts">${ACTIONS.map(tile).join("")}</div>
+    <div class="card" style="margin-top:12px"><div class="tip">🧭 ${TIPS[S.tipI]}</div></div>
+    <div class="foot"><button class="btn ghost" id="restart">Начать заново</button><button class="btn ghost" id="share">Позвать друга</button></div>`;
+  app.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => startAction(ACTIONS.find((x) => x.id === b.dataset.a))));
+  app.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { haptic(); complete(QUICK.find((x) => x.id === b.dataset.q), 1); }));
+  $("#restart").onclick = confirmRestart;
+  $("#share").onclick = () => share(`Я выживаю на острове уже ${S.day}-й день. Сможешь продержаться 365?`);
+  if (pending) {
+    sheet(`<h2>${pending.title}</h2><p>${pending.text}</p><div class="choices2">${pending.opts.map((o, i) => `<button class="btn${i ? " ghost" : ""}" data-c="${i}">${o.t}</button>`).join("")}</div>`);
+    document.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { closeLayer(); choose(+b.dataset.c); }));
+  }
+}
+function openBuild() {
+  sheet(`<h2>Строить</h2><p>Брёвен: ${S.wood} · Сил: ${Math.round(S.en)}</p><div class="acts">${BUILDS.map(tile).join("")}</div><button class="btn ghost" id="mgx" style="margin-top:10px">Закрыть</button>`);
+  document.querySelectorAll("#layer [data-a]").forEach((b) => (b.onclick = () => startAction(BUILDS.find((x) => x.id === b.dataset.a))));
+  $("#mgx").onclick = closeLayer;
+}
+
+const STORY = [
+  { big: "Рейс в Турцию.", p: "Сорок минут до посадки. Ты дремлешь у иллюминатора." },
+  { big: "Шторм. Удар. Вода.", p: "Самолёт сбивается с курса и падает в море." },
+  { big: "Ты на берегу.", p: "Выживших — пятеро. Обломки горят в ста метрах. Вокруг — только море." },
+  { big: "Продержись 365 дней.", p: "Рыбачь, руби дрова, разжигай огонь — сам. Здесь работают настоящие правила выживания." },
+];
+function renderStory(app) {
+  const s = STORY[storyStep];
+  app.innerHTML = `<div class="story"><div class="kicker">Остров · предыстория ${storyStep + 1}/${STORY.length}</div><div class="big">${s.big}</div><p>${s.p}</p><button class="btn" id="next">${storyStep < STORY.length - 1 ? "Дальше" : "Кто ты?"}</button></div>`;
+  $("#next").onclick = () => { haptic(); if (storyStep < STORY.length - 1) storyStep++; else screen = "role"; render(); };
+}
+function renderRole(app) {
+  app.innerHTML = `<h1>Кто ты?</h1><p class="hint">От профессии зависят твои сильные стороны.</p>
+    ${Object.entries(ROLES).map(([k, r]) => `<button class="choice${pick.role === k ? " on" : ""}" data-r="${k}"><span class="ic">${r.ic}</span><span><b>${r.name}</b><small>${r.d}</small></span></button>`).join("")}
+    <button class="btn" id="go" ${pick.role ? "" : "disabled"}>Дальше</button>`;
+  app.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { pick.role = b.dataset.r; haptic(); render(); }));
+  $("#go").onclick = () => { screen = "items"; render(); };
+}
+function renderItems(app) {
+  const n = pick.items.length;
+  app.innerHTML = `<h1>Что спас из обломков?</h1><p class="hint">Успеваешь вытащить только 3 вещи, пока самолёт не ушёл под воду. Выбрано: ${n}/3</p>
+    ${Object.entries(ITEMS).map(([k, it]) => `<button class="choice${pick.items.includes(k) ? " on" : ""}" data-i="${k}"><span class="ic">${it.ic}</span><span><b>${it.name}</b><small>${it.d}</small></span></button>`).join("")}
+    <button class="btn" id="go" ${n === 3 ? "" : "disabled"}>Выжить</button>`;
+  app.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { const k = b.dataset.i, i = pick.items.indexOf(k); if (i >= 0) pick.items.splice(i, 1); else if (pick.items.length < 3) pick.items.push(k); else toast("Только 3 вещи"); haptic(); render(); }));
+  $("#go").onclick = () => { const best = S ? S.best : 0; S = fresh(); S.best = best; pose = "idle"; screen = "game"; save(); render(); };
+}
+const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дня" : "дней");
+const lesson = (why) => ({ "обезвоживание": "Вода важнее всего: найди ручей и кипяти воду, собирай дождь.", "болезнь": "Сырая вода и незнакомые ягоды опасны. Кипяти воду, держи аптечку.", "истощение": "Ловушка для рыбы и рыбалка спасают от голода.", "раны": "Береги силы и аптечку, не лезь на скалы без нужды.", "шторм": "Крепкое укрытие спасает от штормов." }[why] || "");
+function renderEnd(app) {
+  const r = S.result;
+  const head = !r.win ? `Ты продержался ${r.day} ${plural(r.day)}` : r.why === "rescued" ? "Тебя спасли!" : "365 дней. Ты выжил.";
+  const sub = !r.win ? `Причина: ${r.why}. ${lesson(r.why)}` : r.why === "rescued" ? "Корабль увидел сигнальные костры и повернул к острову. Первый сезон пройден." : "Корабль прошёл мимо, не заметив сигнала. Но ты продержался целый год. Готовься ко второму сезону.";
+  app.innerHTML = `<div class="story"><div class="kicker">${r.win ? "Победа" : "Конец игры"}</div><div class="big">${head}</div><p>${sub}</p><p class="hint">Лучший результат: ${S.best} ${plural(S.best)}</p>
+    <button class="btn" id="again">Попробовать ещё раз</button><button class="btn ghost" id="share">Поделиться</button></div>`;
+  $("#again").onclick = () => { pick = { role: null, items: [] }; storyStep = 0; screen = "role"; render(); };
+  $("#share").onclick = () => share(r.win ? "Я выжил на острове все 365 дней! А ты сможешь?" : `Я продержался на острове ${r.day} ${plural(r.day)}. Побьёшь?`);
+}
+function share(text) {
+  const url = `https://t.me/share/url?url=${encodeURIComponent(BOT_URL)}&text=${encodeURIComponent(text)}`;
+  try { if (tg && tg.openTelegramLink) { tg.openTelegramLink(url); return; } } catch (e) {}
+  toast("Поделиться можно из Телеграма");
+}
+function confirmRestart() {
+  sheet(`<h2>Начать заново?</h2><p>Текущий остров пропадёт.</p><div class="choices2"><button class="btn" id="yes">Да, заново</button><button class="btn ghost" id="no">Отмена</button></div>`);
+  $("#yes").onclick = () => { closeLayer(); pick = { role: null, items: [] }; storyStep = 0; screen = "story"; render(); };
+  $("#no").onclick = closeLayer;
+}
+
+setInterval(() => {
+  if (screen !== "game" || !S || S.over) return;
+  const b = document.querySelector('#app [data-a="rest"]'); if (!b) return;
+  const a = ACTIONS.find((x) => x.id === "rest"); b.disabled = !a.ok(); const sEl = b.querySelector(".s"); if (sEl) sEl.textContent = a.s();
+}, 1000);
+
+/* для тестов */
+window.__isl = { get S() { return S; }, set S(v) { S = v; }, fresh, ACTIONS, BUILDS, QUICK, complete, choose, get pending() { return pending; }, setPick: (p) => (pick = p), setScreen: (s) => (screen = s), render, EV_BERRY, EV_PLANE, openGame, explore };
+
+load((saved) => { if (saved) { S = saved; screen = "game"; } render(); });
+}
+</script>
+</body>
+</html>
